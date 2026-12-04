@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Squat Form Checker</title>
+  <link rel="stylesheet" href="style.css?v=10">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Squat Form Checker</h1>
+      <p class="subtitle">Upload a side-view barbell squat video to see the body points, the bar path, the reps, measurements for each rep, and an assessment decided by the rules in squat_skill.yaml.</p>
+    </header>
+
+    <section class="card" aria-labelledby="rules-heading">
+      <h2 id="rules-heading">Before you upload</h2>
+      <div class="rules">
+        <div>
+          <h3>Supported formats</h3>
+          <p><strong>MP4, MOV, WebM</strong></p>
+        </div>
+        <div>
+          <h3>Maximum length</h3>
+          <p><strong>60 seconds</strong></p>
+        </div>
+      </div>
+      <h3>Recording tips</h3>
+      <ul class="tips">
+        <li><strong>Side view</strong> &mdash; film from the side, level with the lifter.</li>
+        <li><strong>Full body and bar visible</strong> &mdash; head to feet and both ends of the bar stay in the frame the whole time.</li>
+        <li><strong>Steady camera</strong> &mdash; use a tripod or rest the phone on something; don't zoom or pan.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">Choose your video</h2>
+      <label class="file-button">
+        <input type="file" id="file-input" accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm">
+        <span>Pick a video file</span>
+      </label>
+      <p id="file-name" class="muted">No file chosen yet.</p>
+
+      <div id="error" class="error" role="alert" hidden></div>
+
+      <div id="progress-wrap" hidden>
+        <div class="progress-label">
+          <span id="progress-text">Uploading&hellip;</span>
+          <span id="progress-percent">0%</span>
+        </div>
+        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+      </div>
+
+      <p id="status" class="status" role="status" hidden></p>
+    </section>
+
+    <section id="player-card" class="card" aria-labelledby="player-heading" hidden>
+      <h2 id="player-heading">Your video</h2>
+      <div id="view-banner" class="view-banner" role="alert" hidden>This doesn't look like a side-view video, so we can't assess your form from it.</div>
+      <div id="manual-step" class="manual-step" hidden>
+        <p class="manual-title">Manual step: click the plate</p>
+        <p>The video is paused on its <strong>first frame</strong>. Click the <strong>centre of the plate end</strong>
+          (the round end of the barbell) once. The app can't find the bar by itself, so this click is done by you,
+          and the bar is then followed automatically from that spot.</p>
+        <p class="no-bar-row"><button type="button" id="no-bar" class="secondary">No barbell in this video</button>
+          <span class="muted">Skips bar tracking. The bar rules will show <code>cannot_assess</code>: "no bar tracked".</span></p>
+      </div>
+      <div class="video-wrap">
+        <video id="player" controls playsinline></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+      </div>
+      <div id="reps" class="reps" hidden>
+        <p id="rep-summary" class="rep-summary"></p>
+        <div class="timeline-wrap">
+          <svg id="timeline" class="timeline" viewBox="0 0 1000 80" preserveAspectRatio="none"
+               role="img" aria-label="Rep timeline"></svg>
+          <div id="timeline-labels"></div>
+        </div>
+        <div class="timeline-key muted">
+          <span><span class="key-line"></span> start / end (standing)</span>
+          <span><span class="key-tri">&#9660;</span> bottom (hip lowest)</span>
+          <span><span class="key-curve"></span> hip height (lower line = lower hip)</span>
+        </div>
+        <p id="rep-settings" class="muted"></p>
+        <div id="rep-list" class="rep-list"></div>
+        <p id="rep-note" class="muted"></p>
+      </div>
+      <div id="measurements" class="measurements" hidden>
+        <h3>Measurements</h3>
+        <p class="measure-notice">Measurement only, not a judgement.</p>
+        <p id="rulers" class="muted"></p>
+        <div id="measure-tables"></div>
+      </div>
+      <p id="video-info" class="muted"></p>
+      <div id="overlay-info" hidden>
+        <label class="toggle"><input type="checkbox" id="show-overlay" checked> Show body points</label>
+        <ul class="legend">
+          <li><span class="dot solid"></span> Observed (visibility at or above <span id="threshold">0.5</span>)</li>
+          <li><span class="dot hollow"></span> Estimated (filled in across a short gap)</li>
+          <li><span class="muted">Missing points are hidden</span></li>
+          <li class="bar-legend"><span class="dot hollow hidden-bar"></span> Hidden behind the bar (inside the plate, even if the model is confident)</li>
+          <li class="bar-legend"><span class="line bar"></span> Bar path (centre of the plate); gaps = bar lost</li>
+        </ul>
+        <div id="bar-controls" hidden>
+          <label class="toggle"><input type="checkbox" id="show-bar" checked> Show bar path</label>
+          <button type="button" id="redo-bar" class="secondary">Redo plate click</button>
+        </div>
+        <p id="bar-info" class="muted"></p>
+        <p id="side-info" class="muted"></p>
+        <p id="view-info" class="muted"></p>
+        <p id="frame-info" class="muted"></p>
+      </div>
+    </section>
+    <section id="assessment-card" class="card" aria-labelledby="assessment-heading" hidden>
+      <h2 id="assessment-heading">Assessment</h2>
+      <div id="assess-view-banner" class="view-banner" role="alert" hidden>This doesn't look like a side-view video, so we can't assess your form from it.</div>
+      <p id="made-by" class="muted">Results are decided by code using <code>squat_skill.yaml</code>.
+        The explanations are written by <strong id="model-name">&hellip;</strong>.
+        Each result is <code>meets_standard</code>, <code>does_not_meet_standard</code> or <code>cannot_assess</code>.</p>
+      <div id="explanation-box" class="explanation" hidden></div>
+      <div class="rerun">
+        <button type="button" id="rerun" class="primary">Re-run assessment</button>
+        <span id="rerun-status" class="muted" role="status"></span>
+      </div>
+      <p class="muted small-note">Re-run reads <code>squat_skill.yaml</code> again and redoes the point labels, reps,
+        measurements and rules. The video is not uploaded again, and the pose model and bar tracker are not run again.</p>
+
+      <h3>Summary</h3>
+      <div id="assessment-summary"></div>
+
+      <h3>Findings</h3>
+      <div id="findings"></div>
+
+      <h3>Not assessed from this video</h3>
+      <p class="muted">The document states these, but a side view cannot show them (from <code>not_assessable_from_side_view</code>).</p>
+      <ul id="not-assessed" class="not-assessed"></ul>
+    </section>
+  </main>
+  <script src="app.js?v=10"></script>
+</body>
+</html>

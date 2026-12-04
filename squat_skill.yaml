@@ -1,0 +1,257 @@
+# =====================================================================
+# SQUAT SKILL  -  rules extracted from the supplied reference document
+# =====================================================================
+# HOW TO READ THIS FILE
+#  - "ref p.N" = REFERENCE page N (1-35). Combined PDF page = N + 3.
+#  - threshold_origin tells you where a number came from:
+#        document        -> the reference states it
+#        app_assumption  -> NOT in the document; chosen by the app builder
+#        none            -> no number is used at all
+#  - The app must show the threshold_origin next to every finding.
+#  - If a number is null, the app has no document-backed standard to
+#    compare against. It reports the measurement and returns
+#    "cannot_assess". Fill the number in (and keep the label
+#    app_assumption) to turn the rule on.
+# =====================================================================
+
+global:
+  skill_version: "0.1-draft"
+  document_form: >
+    The document teaches the LOW-BAR back squat (ref p.13 Fig 2-8 "the form
+    referred to in this text as 'the squat'"). High-bar and front squat are
+    described as different forms (ref p.13-14). If the video shows a different
+    form, the app must say so; the document's back-angle and bar-position
+    standards were written for low-bar.
+  results_allowed: [meets_standard, does_not_meet_standard, cannot_assess]
+  insufficient_information_policy:
+    - "Landmark or bar missing or low confidence at the decision frame -> cannot_assess."
+    - "Measurement difference smaller than landmark jitter -> cannot_assess."
+    - "Document gives no numeric standard (threshold null) -> cannot_assess; show the measurement anyway."
+    - "Criterion needs a camera view this video does not have -> listed as not_assessable, never scored."
+    - "Never invent a rule or number and attribute it to the document."
+  point_status_labels:
+    observed: "model visibility >= visibility_min at that frame"
+    estimated: "interpolated across a gap, or below visibility_min"
+    missing: "no usable data"
+
+app_settings:            # all of these are app_assumption, not from the document
+  threshold_origin: app_assumption
+  visibility_min: 0.5            # placeholder; calibrate on the sample video
+  min_reps_for_summary: 1
+  jitter_window_frames: 5
+  depth_uncertainty_band_fraction_of_thigh: 0.15   # app_assumption: hip within this many thigh lengths of the knee dot (above or below) -> cannot_assess
+  noise_rule: cannot_assess_if_margin_below_largest_jump   # app_assumption: depth -> cannot_assess if the hip-to-knee margin is smaller than the largest single-frame jump of the hip or knee dot near the bottom
+  side_view_max_hip_gap_thighs: 0.3   # app_assumption: median left-right hip gap / thigh length above this -> "doesn't look like a side view". Measured: sample side view 0.082, front view 0.557
+  rep_standing_tolerance_thighs: 0.15   # app_assumption: hip within this many thigh lengths of standing height counts as "standing" (rep start/end)
+  rep_min_drop_thighs: 0.5              # app_assumption: hip must drop more than this many thigh lengths below standing to count as a real squat
+
+# ---------------------------------------------------------------------
+# PART 1: CRITERIA THAT CAN (PARTLY) BE ASSESSED FROM A SIDE VIEW
+# ---------------------------------------------------------------------
+assessable_criteria:
+
+  - id: DEPTH_01
+    title: "Hips drop below the top of the patella at the bottom of the rep"
+    source: "ref p.2 (Fig 2-1); ref p.15; ref p.17 (Fig 2-10); ref p.19; ref p.35 (Depth)"
+    document_says: >
+      Hip joint (point B, apex of the crease in the shorts) must drop below
+      the plane through the top of the patella (point A). "Correctly is deep,
+      with hips dropping below level with the top of the patellas." Anything
+      not deep is a partial squat. "If it's too heavy to squat below parallel,
+      it's too heavy to have on your back."
+    side_view: assessable_with_caveats
+    measurement:
+      name: hip_vs_knee_height_at_bottom
+      definition: "Vertical distance between hip landmark and knee landmark at the bottom frame of the rep, divided by thigh length (hip-to-knee distance)."
+      frame: bottom_of_rep
+    proxy_caveat: >
+      Pose models give a hip joint centre and a knee centre. The document
+      uses the shorts-crease apex and the TOP of the patella, which sits a
+      little above the knee centre. So the proxy is approximate.
+    decision_logic:
+      meets_standard: "hip landmark clearly BELOW knee landmark (this is stricter than the document, so it safely satisfies it)"
+      does_not_meet_standard: "hip landmark clearly ABOVE knee landmark by more than the uncertainty band"
+      cannot_assess: "hip is within the uncertainty band of the knee line (the document's patella-top line falls in this zone), or visibility below minimum at the bottom frame"
+    threshold_origin: document        # the rule (below patella top) is the document's
+    proxy_threshold_origin: app_assumption   # the uncertainty band is ours
+    feedback_from_document: >
+      Go deeper. The document says high squats usually come from not looking
+      down, not shoving the knees out, a stance too narrow or too wide, or not
+      committing to depth (ref p.35). Shoving the knees out helps (ref p.33).
+
+  - id: BAR_PATH_01
+    title: "Bar travels in a straight vertical line"
+    source: "ref p.6 (Loaded Human Movement, Fig 2-3)"
+    document_says: >
+      Gravity acts vertically, so "a straight vertical line is also the most
+      efficient bar path". Horizontal bar motion is not work against gravity.
+    side_view: assessable_with_caveats
+    measurement:
+      name: horizontal_bar_drift
+      definition: "Max horizontal distance of the tracked bar point from its start-of-rep x position, as a fraction of thigh length."
+      frame: whole_rep
+    decision_logic:
+      meets_standard: "drift <= tolerance"
+      does_not_meet_standard: "drift > tolerance"
+      cannot_assess: "bar track lost for part of the rep, OR tolerance is null"
+    tolerance: null                    # DOCUMENT GIVES NO NUMBER
+    threshold_origin: none
+    note: "Until a tolerance is set (and labelled app_assumption), this rule reports the drift and returns cannot_assess."
+    feedback_from_document: "Keep the bar moving up and down in a vertical line (ref p.6)."
+
+  - id: BAR_MIDFOOT_01
+    title: "Bar stays over the middle of the foot through the whole range of motion"
+    source: "ref p.8; ref p.9 (Fig 2-5); ref p.11; ref p.22 (Fig 2-22 caption); ref p.32"
+    document_says: >
+      The system is in balance when the bar is directly over the midfoot,
+      "right under the arch", exactly halfway between the ends of the sole.
+      Keeping the bar over the midfoot "through the complete range of motion"
+      is the most efficient way to lift. Tolerance shrinks as weight rises;
+      at light weights the bar may sit forward of midfoot (ref p.8).
+    side_view: assessable_with_caveats
+    measurement:
+      name: bar_x_minus_midfoot_x
+      definition: "Horizontal offset between tracked bar point and midpoint of heel and toe landmarks, as a fraction of foot length, at the bottom frame and across the rep."
+      frame: bottom_of_rep_and_whole_rep
+    decision_logic:
+      meets_standard: "abs(offset) <= tolerance"
+      does_not_meet_standard: "abs(offset) > tolerance"
+      cannot_assess: "bar not tracked, heel/toe not visible, OR tolerance is null"
+    tolerance: null                    # DOCUMENT GIVES NO NUMBER
+    threshold_origin: none
+    note: "Bar weight is unknown from video, but the document says the allowed deviation depends on load (ref p.8, p.11). Another reason to avoid a fixed pass/fail unless clearly labelled."
+    feedback_from_document: "Keep the bar over the middle of the foot; do not let it drift forward (ref p.11, p.32 Fig 2-22)."
+
+  - id: BACK_ANGLE_01
+    title: "Back angle is inclined (about 45 degrees at the bottom), neither too vertical nor too horizontal"
+    source: "ref p.9 (Fig 2-5 definition); ref p.22 (Fig 2-13 caption and text); ref p.32-33; ref p.35 (Back angle)"
+    document_says: >
+      Back angle = angle between the plane of the torso and the floor (ref p.9).
+      At the bottom "about 45 degrees", "not at all vertical" (ref p.22).
+      Common errors: too vertical (wrong mental picture or bar too high) or
+      too horizontal (chest not kept up) (ref p.35).
+    side_view: assessable_with_caveats
+    measurement:
+      name: torso_angle_to_horizontal
+      definition: "Angle between the shoulder-to-hip line and the horizontal, in degrees, at the bottom frame."
+      frame: bottom_of_rep
+    reference_value_degrees: 45
+    reference_value_origin: document     # the word "about" is the document's
+    decision_logic:
+      meets_standard: "angle within +/- tolerance of 45"
+      does_not_meet_standard: "angle outside the band; say whether too vertical or too horizontal"
+      cannot_assess: "shoulder or hip not observed at bottom frame, OR tolerance is null"
+    tolerance_degrees: null              # DOCUMENT SAYS "ABOUT", GIVES NO BAND
+    tolerance_origin: none
+    proxy_caveat: "Shoulder landmark is a joint, not the bar or scapula; hip landmark is the joint centre. The line approximates the torso plane (the document treats the torso as one rigid plane, ref p.9)."
+    feedback_from_document: "Sit back and lean forward; the back will not be vertical (ref p.33). If too horizontal, keep the chest up (ref p.35)."
+
+  - id: KNEE_TOE_01
+    title: "At the bottom, knees are just a little in front of the toes"
+    source: "ref p.22 (Fig 2-13 caption and text)"
+    document_says: "'The knees are just a little forward of the toes' in the bottom position."
+    side_view: assessable_low_confidence
+    measurement:
+      name: knee_x_minus_toe_x
+      definition: "Horizontal offset between knee landmark and toe (foot_index) landmark at the bottom frame, as a fraction of foot length, signed in the direction the lifter faces."
+      frame: bottom_of_rep
+    decision_logic:
+      meets_standard: "offset within the 'a little forward' band"
+      does_not_meet_standard: "knees clearly far in front of toes, or clearly behind"
+      cannot_assess: "'a little' is not defined in the document; band is null"
+    band: null
+    threshold_origin: none
+    feedback_from_document: "Hips back, knees only a little forward of the toes (ref p.22)."
+
+  - id: FEET_FLAT_01
+    title: "Feet stay flat on the floor (heels down)"
+    source: "ref p.22 (Fig 2-13 caption: 'feet are flat on the ground'); ref p.24 ('heels down')"
+    side_view: assessable_low_confidence
+    measurement:
+      name: heel_lift
+      definition: "Vertical change of heel landmark relative to toe landmark during the rep."
+      frame: whole_rep
+    decision_logic:
+      cannot_assess: "unless heel and toe are clearly observed; small pixel changes are inside landmark noise"
+    threshold_origin: none
+    feedback_from_document: "Keep the whole foot on the floor (ref p.22)."
+
+  - id: HIP_DRIVE_01
+    title: "Come out of the bottom by driving the hips straight up, not forward and not by lifting the chest first"
+    source: "ref p.22; ref p.32 (Fig 2-22 caption); ref p.35 (Hip drive)"
+    document_says: >
+      "Come up out of the bottom by driving your butt straight up in the air.
+      Up, not forward." Lifting the chest instead of driving the hips makes the
+      back angle too vertical (ref p.35). "Flopping forward" drops the bar
+      forward of midfoot (ref p.32).
+    side_view: assessable_with_caveats
+    measurement:
+      name: back_angle_change_early_ascent
+      definition: "Change in torso angle during the first part of the ascent (hip rising while torso angle becomes more vertical = chest-first pattern)."
+      frame: ascent_phase
+    decision_logic:
+      cannot_assess: "no numeric standard in the document; report the measurement and pattern; only call it does_not_meet if the pattern is unambiguous AND a tolerance is set"
+    tolerance: null
+    threshold_origin: none
+    feedback_from_document: "Think of a chain pulling your hips straight up out of the bottom (ref p.22, Fig 2-14)."
+
+  - id: EYE_GAZE_01
+    title: "Head and gaze down (not looking up at the ceiling)"
+    source: "ref p.23-24 (Eye gaze direction); ref p.26; ref p.35 (Eye gaze)"
+    document_says: "Look at a spot on the floor 4-5 feet in front of you, chin slightly down. Looking at the ceiling is detrimental."
+    side_view: assessable_low_confidence
+    measurement:
+      name: head_tilt
+      definition: "Angle of the ear-to-nose line relative to horizontal. NOTE: gaze direction itself cannot be observed; only head tilt can."
+      frame: whole_rep
+    decision_logic:
+      does_not_meet_standard: "only if head is clearly tilted upward over the rep"
+      cannot_assess: "default whenever face landmarks are not clearly visible, or the tilt is ambiguous"
+    threshold_origin: none
+    feedback_from_document: "Fix your eyes on a point on the floor 4-5 feet ahead (ref p.24, p.26)."
+
+  - id: RACK_STEPBACK_01
+    title: "Walks the bar out of the rack with one step back; never re-racks by stepping backwards"
+    source: "ref p.30 ('ALWAYS STEP BACK OUT OF THE RACK'); ref p.31 ('One step back ... is enough'); ref p.33 (walk forward to the uprights)"
+    side_view: assessable_only_if_visible
+    measurement:
+      name: unrack_rerack_movement
+      definition: "Direction and count of steps of the feet before the first rep and after the last rep."
+    decision_logic:
+      cannot_assess: "default whenever the video starts after unrack or ends before re-rack"
+    threshold_origin: none
+    feedback_from_document: "Step back out of the rack once; return by walking forward until the bar touches the uprights (ref p.30, p.31, p.33)."
+
+  - id: UNRACK_FEET_01
+    title: "Unrack with both feet under the bar (not one foot back like a lunge)"
+    source: "ref p.31"
+    side_view: assessable_only_if_visible
+    decision_logic:
+      cannot_assess: "default; stance symmetry is hard to judge from the side, and the unrack is often not in the clip"
+    threshold_origin: none
+
+# ---------------------------------------------------------------------
+# PART 2: CRITERIA THE DOCUMENT STATES BUT A SIDE VIEW CANNOT ASSESS
+# (shown to the user as "not assessed from this video")
+# ---------------------------------------------------------------------
+not_assessable_from_side_view:
+  - {id: STANCE_WIDTH,   source: "ref p.14; ref p.19; ref p.20 (Fig 2-12, seen from above); ref p.32; ref p.35 (Stance)", statement: "Heels about shoulder-width apart", reason: "Width is measured across the body; needs a front or rear view."}
+  - {id: TOE_ANGLE,      source: "ref p.14; ref p.19; ref p.20 (Fig 2-12, seen from above); ref p.32; ref p.35 (Stance)", statement: "Toes pointed out about 30 degrees", reason: "Needs a top-down or front view."}
+  - {id: KNEES_OUT,      source: "ref p.14; ref p.22; ref p.33; ref p.35 (Knee position)", statement: "Knees shoved out, tracking parallel to the feet", reason: "Sideways knee motion is invisible from the side. (Depth is its observable consequence, see DEPTH_01.)"}
+  - {id: BACK_FLAT,      source: "ref p.22; ref p.29", statement: "Back as flat as you can get it; chest and elbows up", reason: "Spinal curvature and scapula position are not reliably visible from landmark models."}
+  - {id: BAR_ON_SCAPULA, source: "ref p.13; ref p.29; ref p.30; ref p.35 (Bar placement)", statement: "Bar just below the spine of the scapula (low-bar)", reason: "Bone landmark under clothing; the bar height on the back cannot be measured reliably from the side."}
+  - {id: GRIP_WIDTH,     source: "ref p.27-28", statement: "Grip between the knurl markings, narrow enough to be secure", reason: "Needs a rear view."}
+  - {id: THUMBS_WRISTS,  source: "ref p.28", statement: "Thumbs on top, straight wrists", reason: "Hands usually hidden or too small to judge."}
+  - {id: RACK_HEIGHT,    source: "ref p.27; ref p.35 (Rack height)", statement: "Bar in rack at about mid-sternum", reason: "Not measurable without a clear shot of the empty rack and the lifter's sternum."}
+  - {id: PROCESS_RULES,  source: "ref p.27 (empty bar first); ref p.26 (chalk); ref p.32 (breath); ref p.33 (sets of five, weight increments)", statement: "Empty bar first, chalk, hold breath, sets of five, add weight gradually", reason: "Training-programme guidance, not visible movement."}
+
+# ---------------------------------------------------------------------
+# PART 3: PARTS OF THE DOCUMENT THAT ARE EXPLANATION, NOT CRITERIA
+# ---------------------------------------------------------------------
+background_only:
+  - "ref p.1, p.3-5: posterior chain, stretch reflex, 'core' theory (Fig 2-2)"
+  - "ref p.7-8: centre of mass (Fig 2-4)"
+  - "ref p.12-14: front squat vs low-bar vs high-bar discussion (context for document_form)"
+  - "ref p.16-18: muscle and knee forces, ACL (Fig 2-9, 2-11)"
+  - "ref p.3 and p.16: bounce / stretch reflex; ref p.21: flexibility"
+  - "ref p.34: Fig 2-23 full squat sequence (visual reference)"

@@ -1,0 +1,17 @@
+# Secrets: never commit
+.env
+
+# Local Python and uploads
+.venv/
+__pycache__/
+uploads/
+
+# Reference document, personal test videos and leftovers: keep local, never commit
+Document_for_skill.pdf
+Back Squat (side view).mp4
+badvideo.mp4
+squat_skill - backup.yaml
+fake.mp4.txt
+
+# MediaPipe model (about 9 MB): downloaded during setup, see README
+models/

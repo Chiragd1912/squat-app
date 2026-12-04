@@ -1,0 +1,61 @@
+{
+ "runs": [
+  {
+   "at": "2026-12-04 14:44:06",
+   "model_requested": "claude-opus-5-5",
+   "attempts": [
+    {
+     "attempt": 1,
+     "served_by": "claude-opus-5-5",
+     "input_tokens": 6577,
+     "output_tokens": 2593,
+     "cache_creation_input_tokens": 7840,
+     "cache_read_input_tokens": 0,
+     "estimated_cost_usd": 0.117368,
+     "validation_problems": []
+    }
+   ],
+   "price_source": "https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-04)",
+   "input_tokens": 6577,
+   "output_tokens": 2593,
+   "cache_creation_input_tokens": 7840,
+   "cache_read_input_tokens": 0,
+   "estimated_cost_usd": 0.117368,
+   "used": "claude"
+  }
+ ],
+ "prices_usd_per_million_tokens": {
+  "claude-opus-5-5": {
+   "input": 4.0,
+   "output": 20.0,
+   "cache_write": 5.0,
+   "cache_read": 0.2
+  },
+  "claude-opus-5": {
+   "input": 5.0,
+   "output": 25.0,
+   "cache_write": 6.25,
+   "cache_read": 0.5
+  },
+  "claude-sonnet-5-5": {
+   "input": 2.0,
+   "output": 10.0,
+   "cache_write": 2.5,
+   "cache_read": 0.1
+  },
+  "claude-haiku-5-5": {
+   "input": 0.1,
+   "output": 0.5,
+   "cache_write": 0.125,
+   "cache_read": 0.01
+  },
+  "claude-fable-5-2": {
+   "input": 8.0,
+   "output": 40.0,
+   "cache_write": 10.0,
+   "cache_read": 0.2
+  }
+ },
+ "price_source": "https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-04)",
+ "total_estimated_cost_usd_for_this_video": 0.117368
+}
